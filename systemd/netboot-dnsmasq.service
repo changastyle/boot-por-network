@@ -1,0 +1,18 @@
+[Unit]
+Description=NetBoot Studio dnsmasq (ProxyDHCP + TFTP)
+After=network-online.target netbootd.service
+Wants=network-online.target
+# Importante: NO WantedBy nada -> sólo lo arranca/para netbootd bajo demanda.
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/var/lib/netboot/dnsmasq.conf
+Restart=on-failure
+RestartSec=2
+# dnsmasq necesita puertos 67/udp (DHCP proxy) y 69/udp (TFTP) + raw sockets.
+# systemd puede limitarlo si se prefiere:
+#   AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_NET_RAW CAP_NET_ADMIN
+#   User=root  (dnsmasq hace drop a 'nobody' tras el bind)
+
+[Install]
+WantedBy=multi-user.target

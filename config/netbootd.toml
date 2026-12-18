@@ -1,0 +1,25 @@
+# /etc/netboot/netbootd.toml -- configuración de netbootd
+# Todos los valores son opcionales; esto son los defaults documentados.
+
+# --- Directorios ---------------------------------------------------------
+# iso_dir es donde van a parar las ISOs arrastradas a la UI.
+# Por defecto vive en el estado del servicio (usuario 'netboot').
+# Si prefieres ~/isos, asegúrate de que el usuario del servicio pueda
+# escribir ahí (o corre netbootd como servicio --user, ver README).
+# iso_dir      = "/var/lib/netboot/isos"
+# tftp_root    = "/var/lib/netboot/tftp"
+# extract_dir  = "/var/lib/netboot/assets"
+
+# --- Red -----------------------------------------------------------------
+# interface fuerza una NIC concreta; por defecto se autodetecta la que
+# tiene la ruta por defecto.
+# interface    = "eth0"
+# server_ip    = "192.168.1.10"   # fuerza la IP anunciada a clientes PXE
+
+# --- Puertos -------------------------------------------------------------
+# http_port    = 8080   # assets PXE (LAN)  -> menu.ipxe, /isos, /assets
+# ui_port      = 8081   # UI + API (loopback)
+
+# --- Otros ---------------------------------------------------------------
+# import_mode  = "copy"   # copy | move | link
+# mock_services = false   # true = simula dnsmasq para desarrollo de UI

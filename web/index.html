@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetBoot Studio — PXE / iPXE Server</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>NetBoot Studio</h1>
+    <span class="subtitle">PXE / iPXE Server</span>
+  </header>
+
+  <main>
+    <section class="panel side">
+      <button id="power" class="power off" title="Encender/apagar el servidor PXE">
+        <svg viewBox="0 0 24 24" width="52" height="52" aria-hidden="true">
+          <path d="M12 3v9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+          <path d="M6.3 6.3a8 8 0 1 0 11.4 0" stroke="currentColor" stroke-width="2.4"
+                stroke-linecap="round" fill="none"/>
+        </svg>
+      </button>
+      <div id="status-label" class="status-label">Servidor APAGADO</div>
+
+      <dl class="facts">
+        <dt>dnsmasq</dt><dd id="f-dnsmasq">—</dd>
+        <dt>HTTP</dt><dd id="f-http">—</dd>
+        <dt>TFTP</dt><dd id="f-tftp">—</dd>
+        <dt>Interfaz</dt><dd id="f-iface">—</dd>
+        <dt>IP</dt><dd id="f-ip">—</dd>
+        <dt>Carpeta ISO</dt><dd id="f-isodir" class="mono">—</dd>
+      </dl>
+      <p id="wifi-warning" class="warning hidden">
+        La interfaz activa es Wi-Fi: la mayoría de firmwares PXE sólo arrancan por Ethernet.
+      </p>
+    </section>
+
+    <section class="panel content">
+      <div id="dropzone" class="dropzone">
+        <p><strong>Arrastra tus .iso aquí</strong></p>
+        <p>o haz clic para seleccionarlas — se copian a <span id="dz-isodir" class="mono">~/isos</span></p>
+        <input id="file-input" type="file" accept=".iso,.img" multiple hidden>
+      </div>
+
+      <h2>Imágenes disponibles <span id="iso-count">(0)</span></h2>
+      <table class="iso-table">
+        <thead><tr><th>Nombre</th><th>Tamaño</th><th>Tipo</th><th>Arranque</th><th></th></tr></thead>
+        <tbody id="iso-list"></tbody>
+      </table>
+
+      <h2>Logs</h2>
+      <pre id="logs" class="logs"></pre>
+    </section>
+  </main>
+
+  <footer>
+    <span>Copyright (c) 2025 — Licencia MIT/GPL</span>
+    <span>Powered by dnsmasq + iPXE</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

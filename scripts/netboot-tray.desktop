@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NetBoot Studio
+Comment=PXE / iPXE network boot server (tray icon)
+Exec=env PYTHONPATH=/opt/netboot /opt/netboot/tray-venv/bin/python -m netboot_tray.main
+Icon=netboot-studio
+Categories=Utility;Network;
+StartupNotify=false
+# Para autostart al iniciar sesión:
+#   cp scripts/netboot-tray.desktop ~/.config/autostart/

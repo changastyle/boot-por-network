@@ -1,0 +1,14 @@
+// /etc/polkit-1/rules.d/50-netboot.rules
+// Permite al usuario 'netboot' arrancar/parar/reiniciar SOLO las unidades
+// netboot-*.service, sin darle ningún otro privilegio.
+polkit.addRule(function(action, subject) {
+    if (action.id === "org.freedesktop.systemd1.manage-units" &&
+        subject.user === "netboot") {
+        var unit = action.lookup("unit");
+        var verb = action.lookup("verb");
+        if (unit.indexOf("netboot-") === 0 &&
+            (verb === "start" || verb === "stop" || verb === "restart")) {
+            return polkit.Result.YES;
+        }
+    }
+});

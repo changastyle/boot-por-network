@@ -1,0 +1,32 @@
+[Unit]
+Description=NetBoot Studio daemon (UI + HTTP assets)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=netboot
+Group=netboot
+SupplementaryGroups=systemd-journal
+StateDirectory=netboot
+LogsDirectory=netboot
+Environment=PYTHONPATH=/opt/netboot
+WorkingDirectory=/opt/netboot
+ExecStart=/opt/netboot/venv/bin/python -m netbootd.main
+Restart=on-failure
+RestartSec=3
+
+# Endurecimiento básico: el daemon NO es root.
+NoNewPrivileges=true
+ProtectSystem=strict
+# read-only: permite al daemon copiar ISOs arrastradas desde $HOME del usuario
+# (endpoint /api/isos/import) sin poder escribir en el home.
+ProtectHome=read-only
+PrivateTmp=true
+ReadWritePaths=/var/lib/netboot /var/log/netboot
+
+# Necesario para hablar con systemd vía D-Bus (systemctl start/stop)
+# (polkit concede permiso sólo sobre las unidades netboot-*)
+
+[Install]
+WantedBy=multi-user.target

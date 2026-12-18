@@ -1,0 +1,8 @@
+# Config de desarrollo: todo en /tmp, sin privilegios.
+state_dir     = "/tmp/netboot-dev"
+iso_dir       = "/tmp/netboot-dev/isos"
+tftp_root     = "/tmp/netboot-dev/tftp"
+extract_dir   = "/tmp/netboot-dev/assets"
+log_dir       = "/tmp/netboot-dev/log"
+dnsmasq_conf  = "/tmp/netboot-dev/dnsmasq.conf"
+mock_services = true
