@@ -1,5 +1,7 @@
 # NetBoot Studio — PXE / iPXE Server
 
+![NetBoot Studio](readme/readme.png)
+
 App de escritorio (daemon + UI web local) para arrancar máquinas por red
 **sin pendrive**, orquestando herramientas existentes:
 
