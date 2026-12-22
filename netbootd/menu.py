@@ -1,14 +1,12 @@
 """Generación dinámica del menú iPXE a partir de las ISOs detectadas."""
 from __future__ import annotations
 
-import re
+from urllib.parse import quote
 
 from .config import Config
-from .iso import IsoInfo
+from .iso import IsoInfo, slugify
 
-
-def _slug(name: str) -> str:
-    return re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-")
+_slug = slugify
 
 
 def render_menu(cfg: Config, server_ip: str, isos: list[IsoInfo]) -> str:
@@ -21,19 +19,27 @@ def render_menu(cfg: Config, server_ip: str, isos: list[IsoInfo]) -> str:
         'menu NetBoot Studio  --  ${mac}  ${netX/ip}',
         "item --gap -- ---- Imagenes disponibles ----",
     ]
-    entries: list[tuple[str, str, IsoInfo]] = []
+    # (menu_slug, label, iso, modo) — modo "nfs" añade entrada alternativa
+    # que monta el squashfs por NFS (clientes con poca RAM, sin descarga)
+    entries: list[tuple[str, str, IsoInfo, str]] = []
     for iso in isos:
         slug = _slug(iso.name)
         label = f"{iso.name}  [{iso.type}]"
         if iso.boot_method == "wimboot" and "no bootea" in iso.note:
             label += "  (requiere extraccion wimboot)"
         lines.append(f"item {slug} {label}")
-        entries.append((slug, label, iso))
+        entries.append((slug, label, iso, ""))
+        if iso.variant in ("casper", "live") and iso.has_squashfs:
+            nslug = f"{slug}-nfs"
+            lines.append(f"item {nslug} {label}  (NFS - poca RAM)")
+            entries.append((nslug, label, iso, "nfs"))
     lines += [
         "item --gap -- ---- Opciones ----",
         "item shell Consola iPXE",
         "item local Arrancar desde disco local",
-        "choose --default local --timeout 15000 sel && goto ${sel} || goto menu",
+        # sin timeout: el menú espera siempre a que elijas (evita arranques
+        # de disco locales accidentales mientras pruebas)
+        "choose sel && goto ${sel} || goto menu",
         "",
         ":shell",
         "shell",
@@ -43,15 +49,37 @@ def render_menu(cfg: Config, server_ip: str, isos: list[IsoInfo]) -> str:
         "exit",
         "",
     ]
-    for slug, _label, iso in entries:
-        url = f"{base}/isos/{iso.name}"
+    for slug, _label, iso, mode in entries:
+        url = f"{base}/isos/{quote(iso.name)}"
         lines.append(f":{slug}")
-        if iso.boot_method == "kernel":
-            # Los assets se extraen a assets/<slug>/ por el backend
+        if mode == "nfs":
+            # netboot por NFS: monta <nfsroot>/<variant>/filesystem.squashfs
+            # sin descargar la ISO a RAM (para clientes con poca memoria)
+            lines += [
+                f"kernel {base}/assets/{_slug(iso.name)}/vmlinuz",
+                f"initrd {base}/assets/{_slug(iso.name)}/initrd",
+                f"imgargs vmlinuz boot={iso.variant} ip=dhcp "
+                f"netboot=nfs nfsroot={server_ip}:{cfg.nfs_root}/{_slug(iso.name)}",
+                "boot || goto menu",
+            ]
+        elif iso.boot_method == "kernel":
+            # kernel+initrd extraídos a assets/<slug>/ por el backend.
+            # casper (noble+): url=<iso> -> wget+monta la ISO (fetch= ya no se
+            # usa). live-boot (Debian): fetch=<squashfs o iso>.
+            fetch = (
+                f"{base}/assets/{slug}/filesystem.squashfs"
+                if iso.has_squashfs
+                else url
+            )
+            flag = {
+                "casper": f"boot=casper ip=dhcp url={url}",
+                "live": f"boot=live ip=dhcp fetch={fetch}",
+                "tinycore": "quiet",
+            }.get(iso.variant, f"boot=casper ip=dhcp url={url}")
             lines += [
                 f"kernel {base}/assets/{slug}/vmlinuz",
                 f"initrd {base}/assets/{slug}/initrd",
-                f"imgargs vmlinuz boot=casper ip=dhcp fetch={url}",
+                f"imgargs vmlinuz {flag}",
                 "boot || goto menu",
             ]
         elif iso.boot_method == "wimboot":

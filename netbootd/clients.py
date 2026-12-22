@@ -79,20 +79,34 @@ class ClientTracker:
     # ---- alimentación ----------------------------------------------------
 
     def feed_log_line(self, line: str) -> None:
-        mac = (m.group(0) if (m := MAC_RE.search(line)) else None)
-        ip = next((x for x in IP_RE.findall(line)
-                   if not x.startswith(IGNORE_IP)), None)
+        """Sólo procesa líneas DHCP/PXE/TFTP relevantes.
 
-        sent = TFTP_SENT_RE.search(line)
+        dnsmasq con log-dhcp escribe también volcados hex ('sent size:',
+        'option:', 'available DHCP subnet') que contienen bytes que parecen
+        MACs/IPs y ensuciarían el registro.
+        """
+        text = line.strip()
+        sent = TFTP_SENT_RE.search(text)
+        dhcp = re.search(
+            r"(DHCPDISCOVER|DHCPOFFER|DHCPREQUEST|DHCPACK|DHCPDECLINE|DHCPNAK|PXE)\([^)]*\)\s*(.*)",
+            text)
+
         if sent:
             action = f"TFTP {sent.group(1).rsplit('/', 1)[-1]}"
             ip = sent.group(2)
-        elif m := DHCP_RE.match(line.strip()):
-            action = m.group(1)
-        elif "not found" in line or "error" in line.lower():
-            action = "TFTP error"
+            mac = (m.group(0) if (m := MAC_RE.search(text)) else None)
+        elif dhcp:
+            rest = dhcp.group(2)
+            action = dhcp.group(1)
+            mac = (m.group(0) if (m := MAC_RE.search(rest)) else None)
+            ip = next((x for x in IP_RE.findall(rest)
+                       if not x.startswith(IGNORE_IP)), None)
+            if "not found" in rest or "error" in rest.lower():
+                action += " (error)"
+        elif "TFTP" in text and ("error" in text.lower() or "not found" in text):
+            action, mac, ip = "TFTP error", None, None
         else:
-            action = line.strip()[:60]
+            return  # ruido: volcados de opciones, banners, etc.
 
         if not (mac or ip):
             return

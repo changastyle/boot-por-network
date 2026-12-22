@@ -23,6 +23,7 @@ class Config:
     iso_dir: Path = Path("/var/lib/netboot/isos")   # ISOs servidas por HTTP
     tftp_root: Path = Path("/var/lib/netboot/tftp") # binarios iPXE (undionly.kpxe, ipxe.efi)
     extract_dir: Path = Path("/var/lib/netboot/assets")  # kernels/initrds/wimboot extraídos
+    nfs_root: Path = Path("/var/lib/netboot/nfs")   # export NFS (squashfs para clientes con poca RAM)
     log_dir: Path = Path("/var/log/netboot")
 
     # Red
@@ -62,6 +63,9 @@ def load_config() -> Config:
                 setattr(cfg, key, value)
             break
     # Garantizar que existen los directorios de trabajo
-    for d in (cfg.state_dir, cfg.iso_dir, cfg.tftp_root, cfg.extract_dir, cfg.log_dir):
+    for d in (
+        cfg.state_dir, cfg.iso_dir, cfg.tftp_root, cfg.extract_dir, cfg.log_dir,
+        cfg.nfs_root,
+    ):
         d.mkdir(parents=True, exist_ok=True)
     return cfg

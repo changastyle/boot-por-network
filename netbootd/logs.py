@@ -34,10 +34,14 @@ async def subscribe():
 
 
 async def tail_dnsmasq_log(cfg: Config) -> None:
-    """Tail -F del log-facility de dnsmasq -> bus de eventos."""
-    logfile = cfg.dnsmasq_log
+    """Stream del log de dnsmasq vía journald -> bus de eventos.
+
+    dnsmasq corre con -k y sin log-facility, así que va a journald; el
+    usuario 'netboot' lee gracias al grupo systemd-journal.
+    """
     proc = await asyncio.create_subprocess_exec(
-        "tail", "-F", "-n", "30", str(logfile),
+        "journalctl", "-f", "-n", "30", "-o", "cat",
+        "-u", cfg.dnsmasq_unit,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
     )
     assert proc.stdout

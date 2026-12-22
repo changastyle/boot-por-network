@@ -168,7 +168,7 @@ def main() -> None:
 
     async def runner():
         tail_task = None
-        if cfg.dnsmasq_log.exists() and not cfg.mock_services:
+        if not cfg.mock_services:
             tail_task = asyncio.create_task(logs.tail_dnsmasq_log(cfg))
         try:
             await asyncio.gather(

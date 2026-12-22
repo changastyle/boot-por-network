@@ -20,7 +20,6 @@ bind-dynamic                # necesario en modo proxy (no bind-interfaces)
 dhcp-range={network},proxy,{netmask}
 log-dhcp
 log-queries=extra
-log-facility={logfile}
 
 # --- Clasificación del cliente PXE ---------------------------------------
 # iPXE ya cargado (envía la opción 175 con feature flags)
@@ -32,21 +31,33 @@ dhcp-match=set:efi64,option:client-arch,7
 dhcp-match=set:efi64,option:client-arch,9
 dhcp-match=set:efiarm64,option:client-arch,11
 
-# Menú PXE (para firmwares que piden pxe-service)
-pxe-service=x86PC,"NetBoot iPXE (BIOS)",undionly.kpxe
-pxe-service=IA32_EFI,"NetBoot iPXE (EFI32)",ipxe-32.efi
-pxe-service=X86-64_EFI,"NetBoot iPXE (UEFI)",ipxe.efi
-pxe-service=ARM64_EFI,"NetBoot iPXE (ARM64)",ipxe-arm64.efi
+# Menú PXE para la PRIMERA etapa (firmware/ROM). tag:!ipxe lo suprime para
+# clientes que ya son iPXE: si se ofreciera también a ellos, re-descargarían
+# undionly.kpxe en bucle en vez de recibir el menú HTTP.
+pxe-service=tag:!ipxe,x86PC,"NetBoot iPXE (BIOS)",undionly.kpxe
+pxe-service=tag:!ipxe,IA32_EFI,"NetBoot iPXE (EFI32)",ipxe-32.efi
+pxe-service=tag:!ipxe,X86-64_EFI,"NetBoot iPXE (UEFI)",ipxe.efi
+pxe-service=tag:!ipxe,ARM64_EFI,"NetBoot iPXE (ARM64)",ipxe-arm64.efi
+
+# Un iPXE ya cargado hace su propio descubrimiento PXEBS y en modo proxy
+# solo acepta el filename desde las entradas del menú (el campo file de la
+# respuesta DHCP del proxy lo ignora): se le ofrece el script bootstrap.
+pxe-service=tag:ipxe,x86PC,"NetBoot Studio Menu",bootstrap.ipxe
+pxe-service=tag:ipxe,IA32_EFI,"NetBoot Studio Menu",bootstrap.ipxe
+pxe-service=tag:ipxe,X86-64_EFI,"NetBoot Studio Menu",bootstrap.ipxe
+pxe-service=tag:ipxe,BC_EFI,"NetBoot Studio Menu",bootstrap.ipxe
+pxe-service=tag:ipxe,ARM64_EFI,"NetBoot Studio Menu",bootstrap.ipxe
 
 # --- Fichero de arranque ---------------------------------------------------
-# Primera etapa: iPXE nativo según arquitectura. La última coincidencia gana,
-# por eso la línea de iPXE va al final: si el cliente ya es iPXE se le manda
-# directamente el menú HTTP y se rompe el bucle de re-carga.
+# La última coincidencia gana: si el cliente ya es iPXE (opción 175) se le
+# entrega bootstrap.ipxe POR TFTP (script que hace chain al menú HTTP).
+# Entregar la URL http:// como filename a través de la respuesta PXEBS no
+# funciona: el cliente la ignora ("Nothing to boot").
 dhcp-boot=tag:bios,tag:!ipxe,undionly.kpxe
 dhcp-boot=tag:efi32,tag:!ipxe,ipxe-32.efi
 dhcp-boot=tag:efi64,tag:!ipxe,ipxe.efi
 dhcp-boot=tag:efiarm64,tag:!ipxe,ipxe-arm64.efi
-dhcp-boot=tag:ipxe,{base_url}/menu.ipxe
+dhcp-boot=tag:ipxe,bootstrap.ipxe
 
 # --- TFTP ------------------------------------------------------------------
 enable-tftp
@@ -60,7 +71,6 @@ def render_config(cfg: Config, net: NetInfo) -> str:
         iface=net.interface,
         network=net.network,
         netmask=net.netmask,
-        logfile=cfg.dnsmasq_log,
         base_url=base_url,
         tftp_root=cfg.tftp_root,
     )
@@ -68,6 +78,11 @@ def render_config(cfg: Config, net: NetInfo) -> str:
 
 async def write_config(cfg: Config, net: NetInfo) -> None:
     cfg.dnsmasq_conf.write_text(render_config(cfg, net))
+    # script TFTP que iPXE carga en 2ª etapa y que salta al menú HTTP
+    base_url = f"http://{cfg.server_ip or net.ip}:{cfg.http_port}"
+    (cfg.tftp_root / "bootstrap.ipxe").write_text(
+        f"#!ipxe\nchain {base_url}/menu.ipxe || shell\n"
+    )
 
 
 async def _systemctl(*args: str, unit: str) -> tuple[int, str]:
@@ -93,7 +108,8 @@ async def start(cfg: Config, net: NetInfo) -> str:
     if not shutil.which("dnsmasq"):
         return "dnsmasq no está instalado (apt install dnsmasq / pacman -S dnsmasq)"
     await write_config(cfg, net)
-    rc, out = await _systemctl("start", unit=cfg.dnsmasq_unit)
+    # restart (no start): si ya estaba activo hay que recargar la conf nueva
+    rc, out = await _systemctl("restart", unit=cfg.dnsmasq_unit)
     return out or ("OK" if rc == 0 else f"systemctl devolvió {rc}")
 
 
